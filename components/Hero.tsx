@@ -4,10 +4,11 @@ import Image from 'next/image';
 import { TextReveal } from './ui/text-reveal';
 import { AnimatedThemeToggler } from './ui/animated-theme-toggler';
 import { Lens } from './ui/lens';
+import { ScrollFrameAnimation } from './ScrollFrameAnimation';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useTranslations, useLocale } from 'next-intl';
 import { SmoothLink } from './SmoothLink';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AIChatBox } from './AIChatBox';
 import { ShineBorder } from './ui/shine-border';
 import { AnimatedTextWords } from './AnimatedTextWords';
@@ -20,6 +21,21 @@ export function Hero() {
   const locale = useLocale();
   const [chatOpen, setChatOpen] = useState(false);
   const { isPlaying, toggleAudio } = useAudio();
+
+  // Which hero presentation to use. Default is the scroll animation; set
+  // NEXT_PUBLIC_HERO_PRESENTATION=static to fall back to the still image.
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const onChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const presentation =
+    process.env.NEXT_PUBLIC_HERO_PRESENTATION === 'static' ? 'static' : 'animated';
+  const showAnimation = presentation === 'animated' && !reducedMotion;
 
   const getCvPath = () => {
     switch (locale) {
@@ -36,7 +52,7 @@ export function Hero() {
   const cvPath = getCvPath();
 
   return (
-    <section className='bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 py-14 md:px-6 overflow-x-hidden'>
+    <section className='bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 py-14 md:px-6 overflow-x-clip'>
       <div className='mx-auto max-w-7xl px-4 md:px-8'>
         {/* --- LEFT-ALIGNED SECTION --- */}
         <p className='text-left text-sm uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-6 md:-ml-8'>
@@ -235,24 +251,29 @@ export function Hero() {
           </div>
         </div>
 
-        {/* Main Image Container */}
+        {/* Main Image Container — switchable between the scroll animation and
+            the original still image (env toggle + reduce-motion fallback). */}
         <div className='w-full'>
-          <Lens
-            zoomFactor={1.5}
-            lensSize={170}
-            isStatic={false}
-            ariaLabel='Zoom Area'
-          >
-            <div className='relative w-full aspect-3/2 overflow-hidden rounded-lg mb-4 shadow-lg'>
-              <Image
-                src='/author.jpg'
-                alt='Portrait'
-                fill
-                style={{ objectFit: 'cover' }}
-                quality={90}
-              />
-            </div>
-          </Lens>
+          {showAnimation ? (
+            <ScrollFrameAnimation />
+          ) : (
+            <Lens
+              zoomFactor={1.5}
+              lensSize={170}
+              isStatic={false}
+              ariaLabel='Zoom Area'
+            >
+              <div className='relative w-full aspect-3/2 overflow-hidden rounded-lg mb-4 shadow-lg'>
+                <Image
+                  src='/author.jpg'
+                  alt='Portrait'
+                  fill
+                  style={{ objectFit: 'cover' }}
+                  quality={90}
+                />
+              </div>
+            </Lens>
+          )}
         </div>
 
         <p className='text-center text-sm uppercase tracking-widest text-gray-500 dark:text-gray-400 mt-10 mb-4'>
